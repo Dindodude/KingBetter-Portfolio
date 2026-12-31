@@ -124,6 +124,7 @@ html:has(.work-story[open]) { overflow: hidden; }
 }
 .work-story[open] { animation: work-show .28s ease both; }
 .work-story::backdrop { background: #000c; backdrop-filter: blur(10px); }
+.work-panel { touch-action: pan-y pinch-zoom; overflow-x: clip; }
 .work-story form { position: sticky; height: 0; top: 0; z-index: 2; }
 #projects .work-close {
   position: absolute;
@@ -133,6 +134,20 @@ html:has(.work-story[open]) { overflow: hidden; }
   height: 42px;
   background: #080808df;
 }
+.work-story .work-browse {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #080808df;
+  border: 1px solid var(--line);
+  border-radius: 40px;
+  font: 500 12px/1 var(--mono);
+}
+#projects .work-browse button { width: 40px; height: 40px; border: 0; }
+#projects .work-browse .icon { width: 17px; height: 17px; }
 .work-panel .work-media {
   height: min(43vw, 37vh, 345px);
   min-height: 175px;

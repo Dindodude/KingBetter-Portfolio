@@ -63,7 +63,26 @@
   const views = story.querySelector('.work-views');
   const external = story.querySelector('.work-actions a');
   const result = story.querySelector('.work-result');
-  let photos, index, origin;
+  const panel = story.querySelector('.work-panel');
+  const close = story.querySelector('.work-close');
+  const navigation = document.createElement('div');
+  navigation.className = 'work-browse';
+  const position = document.createElement('span');
+  position.setAttribute('role', 'status');
+  position.setAttribute('aria-atomic', 'true');
+  controls.querySelectorAll('button').forEach(control => {
+    const button = control.cloneNode(true);
+    const direction = Number(button.dataset.step);
+    button.title = direction < 0 ? 'Previous project' : 'Next project';
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-controls', 'work-name');
+    button.setAttribute('aria-keyshortcuts', direction < 0 ? 'ArrowLeft' : 'ArrowRight');
+    button.addEventListener('click', () => stepStory(direction));
+    navigation.append(button);
+  });
+  navigation.firstElementChild.after(position);
+  close.after(navigation);
+  let photos, index, origin, current;
   function viewPhoto(change) {
     index = (index + change + photos.length) % photos.length;
     const [id, description] = photos[index];
@@ -72,10 +91,10 @@
     cover.alt = description;
     views.querySelector('span').textContent = (index + 1) + ' / ' + photos.length;
   }
-  function openStory(link, trigger) {
+  function displayStory(link) {
     const id = link.dataset.project;
+    current = links.indexOf(link);
     photos = art[id];
-    origin = trigger;
     index = 0;
     views.hidden = photos.length < 2;
     viewPhoto(0);
@@ -86,8 +105,26 @@
     external.querySelector('span').textContent =
       id === 'tad' ? 'View studio' : id === 'unleashed' ? 'Visit community' : 'View on Roblox';
     result.hidden = id !== 'jurassic';
-    story.showModal();
+    position.textContent = 'Project ' + (current + 1) + ' / ' + links.length;
+    const name = document.createElement('span');
+    name.className = 'work-announcement';
+    name.textContent = ' ' + title(link);
+    position.append(name);
     story.scrollTop = 0;
+  }
+  function stepStory(direction) {
+    // Focus must stay inside the dialog when a project-specific link disappears.
+    if (document.activeElement === result || views.contains(document.activeElement)) {
+      navigation.querySelector('[data-step="' + direction + '"]').focus({preventScroll: true});
+    }
+    displayStory(links[(current + direction + links.length) % links.length]);
+    if (motion.matches || !panel.animate) return;
+    for (const item of panel.querySelectorAll('.work-cover, .work-details')) {
+      item.animate([
+        {opacity: .4, transform: 'translateX(' + direction * 14 + 'px)'},
+        {opacity: 1, transform: 'translateX(0)'}
+      ], {duration: 220, easing: 'ease-out'});
+    }
   }
   [...links, ...document.querySelectorAll('[data-open-project]')].forEach(trigger => {
     const link = trigger.dataset.project ? trigger
@@ -97,16 +134,35 @@
     trigger.addEventListener('click', event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      openStory(link, trigger);
+      origin = trigger;
+      displayStory(link);
+      story.showModal();
     });
   });
   views.querySelectorAll('button').forEach(button => {
     button.addEventListener('click', () => viewPhoto(Number(button.dataset.step)));
   });
   story.addEventListener('keydown', event => {
-    if (photos.length < 2 || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ||
+        !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     event.preventDefault();
-    viewPhoto(event.key === 'ArrowRight' ? 1 : -1);
+    const direction = event.key === 'ArrowRight' ? 1 : -1;
+    if (views.contains(event.target)) viewPhoto(direction);
+    else stepStory(direction);
+  });
+  let swipe;
+  panel.addEventListener('pointerdown', event => {
+    swipe = null;
+    if (event.pointerType !== 'touch' || !event.isPrimary || event.target.closest('button,a')) return;
+    swipe = {id: event.pointerId, x: event.clientX, y: event.clientY};
+  });
+  panel.addEventListener('pointercancel', () => { swipe = null; });
+  panel.addEventListener('pointerup', event => {
+    if (!swipe || event.pointerId !== swipe.id) return;
+    const dx = event.clientX - swipe.x;
+    const dy = event.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.7) stepStory(dx < 0 ? 1 : -1);
   });
   story.addEventListener('click', event => {
     if (event.target === story) story.close();
